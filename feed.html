@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feed Curator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            max-width: 640px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid #222;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .stats {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .fetch-btn {
+            background: #1d9bf0;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .fetch-btn:hover { background: #1a8cd8; }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state p { margin-bottom: 16px; }
+
+        .post {
+            border-bottom: 1px solid #222;
+            padding: 16px 0;
+        }
+
+        .post-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .author {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .author span {
+            color: #666;
+            font-weight: 400;
+        }
+
+        .score-badge {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .score-positive { background: #0d3320; color: #4ade80; }
+        .score-negative { background: #3b1219; color: #f87171; }
+        .score-neutral  { background: #1a1a2e; color: #94a3b8; }
+
+        .post-text {
+            font-size: 15px;
+            line-height: 1.5;
+            margin-bottom: 10px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .post-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .post-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .vote-btn {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #999;
+            padding: 4px 12px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.15s;
+        }
+
+        .vote-btn:hover { border-color: #555; color: #fff; }
+        .vote-btn.voted-up { background: #0d3320; border-color: #4ade80; color: #4ade80; }
+        .vote-btn.voted-down { background: #3b1219; border-color: #f87171; color: #f87171; }
+
+        .breakdown-toggle {
+            background: none;
+            border: none;
+            color: #555;
+            font-size: 11px;
+            cursor: pointer;
+            padding: 4px 8px;
+        }
+
+        .breakdown-toggle:hover { color: #999; }
+
+        .breakdown {
+            display: none;
+            font-size: 11px;
+            color: #555;
+            margin-top: 8px;
+            padding: 8px;
+            background: #111;
+            border-radius: 6px;
+            font-family: monospace;
+        }
+
+        .breakdown.visible { display: block; }
+
+        .post-link {
+            font-size: 12px;
+            color: #1d9bf0;
+            text-decoration: none;
+        }
+
+        .post-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Feed Curator</h1>
+            <div class="stats">
+                {% if stats and stats.total %}
+                    {{ stats.total }} ratings &middot;
+                    {{ stats.thumbs_up or 0 }} 👍 &middot;
+                    {{ stats.thumbs_down or 0 }} 👎
+                {% else %}
+                    No feedback yet
+                {% endif %}
+            </div>
+        </div>
+        <form action="/fetch" method="POST" style="display:inline;">
+            <button type="submit" class="fetch-btn">Fetch Posts</button>
+        </form>
+    </header>
+
+    {% if not posts %}
+    <div class="empty-state">
+        <p>No posts yet. Hit <strong>Fetch Posts</strong> to pull content.</p>
+        <p style="font-size: 13px;">
+            Without an X API key, mock data will be loaded so you can test the UI and scoring.
+        </p>
+    </div>
+    {% endif %}
+
+    {% for post in posts %}
+    <div class="post" data-post-id="{{ post.id }}">
+        <div class="post-header">
+            <div class="author">
+                {{ post.author_name }}
+                <span>@{{ post.author_username }}</span>
+            </div>
+            {% set score = post.score %}
+            <span class="score-badge {% if score > 0 %}score-positive{% elif score < 0 %}score-negative{% else %}score-neutral{% endif %}">
+                {{ "+" if score > 0 }}{{ score }}
+            </span>
+        </div>
+
+        <div class="post-text">{{ post.text }}</div>
+
+        <div class="post-meta">
+            <span>❤️ {{ post.likes }}</span>
+            <span>🔁 {{ post.retweets }}</span>
+            <span>💬 {{ post.replies }}</span>
+            {% if post.url %}
+                <a href="{{ post.url }}" target="_blank" class="post-link">View original</a>
+            {% endif %}
+        </div>
+
+        <div class="post-actions">
+            <button class="vote-btn {% if post.user_rating == 1 %}voted-up{% endif %}"
+                    onclick="vote('{{ post.id }}', 1, this)">👍</button>
+            <button class="vote-btn {% if post.user_rating == -1 %}voted-down{% endif %}"
+                    onclick="vote('{{ post.id }}', -1, this)">👎</button>
+            <button class="breakdown-toggle" onclick="toggleBreakdown(this)">
+                show scoring
+            </button>
+        </div>
+
+        <div class="breakdown">
+            {% if post.score_breakdown %}
+                {% set bd = post.score_breakdown %}
+                {% if bd is string %}
+                    {{ bd }}
+                {% else %}
+                    {% for k, v in bd.items() %}
+                        {{ k }}: {{ v }}<br>
+                    {% endfor %}
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <script>
+        function vote(postId, rating, btn) {
+            const formData = new FormData();
+            formData.append("post_id", postId);
+            formData.append("rating", rating);
+
+            fetch("/feedback", {
+                method: "POST",
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                body: formData,
+            })
+            .then(r => r.json())
+            .then(data => {
+                // Update button styles
+                const post = btn.closest(".post");
+                const buttons = post.querySelectorAll(".vote-btn");
+                buttons.forEach(b => b.classList.remove("voted-up", "voted-down"));
+
+                if (rating === 1) btn.classList.add("voted-up");
+                else btn.classList.add("voted-down");
+            });
+        }
+
+        function toggleBreakdown(btn) {
+            const breakdown = btn.closest(".post-actions").nextElementSibling;
+            breakdown.classList.toggle("visible");
+            btn.textContent = breakdown.classList.contains("visible")
+                ? "hide scoring" : "show scoring";
+        }
+    </script>
+</body>
+</html>
